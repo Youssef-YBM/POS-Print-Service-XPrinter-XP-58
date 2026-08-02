@@ -264,7 +264,3 @@ npm run start
 - N'expose jamais ce service directement sur Internet sans reverse proxy authentifié.
 
 ---
-
-## Licence
-
-À définir selon le contexte du projet (privé / MIT / etc.).
