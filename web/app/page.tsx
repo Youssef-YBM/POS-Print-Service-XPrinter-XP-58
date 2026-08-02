@@ -1,506 +1,773 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useCallback } from 'react';
-import {
-  checkServiceOnline,
-  getServiceStatus,
-  printReceipt,
-  sendTestPrint,
-  getAvailablePorts,
-  savePrinterConfig,
-  type ServiceStatus,
-  type PrintReceiptPayload,
-} from '@/lib/printService';
-import { Toaster, toast } from 'sonner';
-import {
-  Printer,
-  CheckCircle2,
-  XCircle,
-  RefreshCw,
-  Play,
-  Save,
-  FlaskConical,
-  Usb,
-  Wifi,
-  Loader2,
-  ShoppingBag,
-  Plus,
-  Trash2,
-  FileText,
-  HelpCircle,
-} from 'lucide-react';
+import { useState, useEffect } from "react";
+import { Printer, RefreshCw, Settings, Receipt, CreditCard, User, Store, DollarSign, Percent, FileText, CheckCircle, Loader2, Search, AlertCircle } from "lucide-react";
+import { Toaster, toast } from "sonner";
+import * as printService from "@/lib/printService";
+
+type OrderItem = {
+  id: string;
+  name: string;
+  qty: number;
+  price: number;
+};
+
+type PrinterConfig = {
+  mode: string;
+  portName?: string;
+  host?: string;
+  port?: number;
+  baudRate?: number;
+  simulateOutputDir?: string;
+  autoOpenBrowser?: boolean;
+};
+
+type PortInfo = {
+  name: string;
+  type: string;
+  label: string;
+};
 
 export default function HomePage() {
-  const [online, setOnline] = useState<boolean | null>(null);
-  const [status, setStatus] = useState<ServiceStatus | null>(null);
-  const [checking, setChecking] = useState(false);
-
-  // Tab state
-  const [activeTab, setActiveTab] = useState<'pos' | 'config'>('pos');
-
-  // Receipt form / demo order
-  const [storeName, setStoreName] = useState('Mon Commerce POS');
-  const [cashier, setCashier] = useState('Youssef');
-  const [paymentMethod, setPaymentMethod] = useState('Espèces');
-  const [note, setNote] = useState('Merci de votre visite !');
-  const [items, setItems] = useState([
-    { name: 'Café Espresso', qty: 2, price: 15 },
-    { name: 'Croissant au beurre', qty: 1, price: 12 },
-    { name: 'Jus d\'orange frais', qty: 1, price: 25 },
+  const [items, setItems] = useState<OrderItem[]>([
+    { id: "1", name: "Café", qty: 2, price: 25.00 },
+    { id: "2", name: "Croissant", qty: 1, price: 15.00 },
+    { id: "3", name: "Jus d'orange", qty: 1, price: 20.00 },
   ]);
+  const [storeName, setStoreName] = useState("Mon Magasin");
+  const [cashier, setCashier] = useState("John Doe");
+  const [paymentMethod, setPaymentMethod] = useState("Espèces");
+  const [note, setNote] = useState("");
+  const [tax, setTax] = useState(0);
+  const [discount, setDiscount] = useState(0);
+  
+  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<printService.ServiceStatus | null>(null);
+  const [config, setConfig] = useState<PrinterConfig>({
+    mode: "simulate",
+    simulateOutputDir: "./receipts",
+    autoOpenBrowser: true,
+  });
+  const [ports, setPorts] = useState<PortInfo[]>([]);
+  const [activeTab, setActiveTab] = useState<"receipt" | "config">("receipt");
+  const [serviceOnline, setServiceOnline] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [detectionStatus, setDetectionStatus] = useState<string>("");
 
-  const [printing, setPrinting] = useState(false);
-
-  // Config state
-  const [mode, setMode] = useState<'simulate' | 'usb' | 'serial' | 'network'>('simulate');
-  const [ports, setPorts] = useState<{ name: string; type: string; label: string }[]>([]);
-  const [selectedPort, setSelectedPort] = useState('');
-  const [networkHost, setNetworkHost] = useState('192.168.1.100');
-  const [networkPort, setNetworkPort] = useState('9100');
-  const [saving, setSaving] = useState(false);
-  const [loadingPorts, setLoadingPorts] = useState(false);
-
-  const checkStatus = useCallback(async () => {
-    setChecking(true);
-    const isOnline = await checkServiceOnline();
-    setOnline(isOnline);
-    if (isOnline) {
-      const s = await getServiceStatus();
-      setStatus(s);
-      if (s?.mode) setMode(s.mode as any);
-    } else {
-      setStatus(null);
-    }
-    setChecking(false);
+  useEffect(() => {
+    checkService();
+    fetchStatus();
+    fetchPorts();
+    loadConfig();
   }, []);
 
-  const loadPorts = useCallback(async () => {
-    if (!online) return;
-    setLoadingPorts(true);
+  const checkService = async () => {
     try {
-      const p = await getAvailablePorts();
-      setPorts(p);
-      if (p.length > 0 && !selectedPort) setSelectedPort(p[0].name);
-    } catch {
-      toast.error('Erreur lors de la détection des ports');
-    } finally {
-      setLoadingPorts(false);
+      const online = await printService.checkServiceOnline();
+      setServiceOnline(online);
+      if (!online) {
+        toast.error("Service d'impression non disponible sur http://localhost:5000");
+      }
+    } catch (error) {
+      setServiceOnline(false);
+      toast.error("Service d'impression non disponible");
     }
-  }, [online, selectedPort]);
+  };
 
-  useEffect(() => {
-    void checkStatus();
-  }, [checkStatus]);
+  const fetchStatus = async () => {
+    try {
+      const data = await printService.getServiceStatus();
+      setStatus(data);
+    } catch (error) {
+      console.error("Erreur status:", error);
+    }
+  };
 
-  useEffect(() => {
-    if (online) void loadPorts();
-  }, [online, loadPorts]);
+  const fetchPorts = async () => {
+    try {
+      const data = await printService.getAvailablePorts();
+      // S'assurer que les données sont valides
+      if (Array.isArray(data)) {
+        const validPorts = data.filter(p => p && typeof p === 'object' && p.name);
+        setPorts(validPorts);
+      } else {
+        setPorts([]);
+      }
+    } catch (error) {
+      console.error("Erreur ports:", error);
+      setPorts([]);
+    }
+  };
 
-  const total = items.reduce((sum, item) => sum + item.qty * item.price, 0);
+  const detectPrinter = async () => {
+    setScanning(true);
+    setDetectionStatus("🔍 Recherche de l'imprimante en cours...");
+    toast.info("🔍 Recherche de l'imprimante...");
+    
+    try {
+      // 1. Récupérer les ports disponibles
+      const detectedPorts = await printService.getAvailablePorts();
+      console.log("Ports détectés (bruts):", detectedPorts);
+      
+      // Valider et nettoyer les données
+      let validPorts: PortInfo[] = [];
+      if (Array.isArray(detectedPorts)) {
+        validPorts = detectedPorts
+          .filter(p => p && typeof p === 'object' && p.name)
+          .map(p => ({
+            name: String(p.name || ''),
+            type: String(p.type || 'unknown'),
+            label: String(p.label || p.name || '')
+          }));
+      }
+      
+      console.log("Ports valides:", validPorts);
+      
+      if (!validPorts || validPorts.length === 0) {
+        setDetectionStatus("❌ Aucun port détecté. Vérifiez la connexion USB.");
+        toast.warning("⚠️ Aucun port détecté. Vérifiez que l'imprimante est connectée.");
+        setPorts([]);
+        setScanning(false);
+        return;
+      }
+
+      // 2. Filtrer les ports qui pourraient être une imprimante
+      const printerKeywords = ['usb', 'com', 'lp', 'tty', 'cu', 'serial'];
+      const printerPorts = validPorts.filter(p => {
+        const nameLower = (p.name || '').toLowerCase();
+        const labelLower = (p.label || '').toLowerCase();
+        return printerKeywords.some(keyword => 
+          nameLower.includes(keyword) || labelLower.includes(keyword)
+        );
+      });
+
+      console.log("Ports imprimante potentiels:", printerPorts);
+
+      if (printerPorts.length > 0) {
+        // Prendre le premier port trouvé
+        const firstPort = printerPorts[0];
+        const mode = firstPort.type === 'serial' || firstPort.name.toLowerCase().includes('com') 
+          ? 'serial' 
+          : 'usb';
+        
+        setConfig({
+          ...config,
+          mode: mode,
+          portName: firstPort.name,
+        });
+        setDetectionStatus(`✅ Imprimante détectée sur ${firstPort.label || firstPort.name}`);
+        toast.success(`✅ Imprimante détectée sur ${firstPort.label || firstPort.name}`);
+        
+        // Sauvegarder automatiquement la configuration
+        await printService.savePrinterConfig({
+          mode: mode,
+          portName: firstPort.name,
+          baudRate: config.baudRate || 9600,
+        });
+        toast.success("✅ Configuration sauvegardée automatiquement");
+      } else {
+        // Si aucun port imprimante n'est trouvé, proposer tous les ports
+        setDetectionStatus(`ℹ️ ${validPorts.length} port(s) détecté(s). Sélectionnez-en un manuellement.`);
+        toast.info(`ℹ️ ${validPorts.length} port(s) disponible(s). Choisissez dans la liste.`);
+        
+        // Mettre à jour la liste des ports
+        setPorts(validPorts);
+      }
+    } catch (error: any) {
+      console.error("Erreur détection:", error);
+      setDetectionStatus(`❌ Erreur: ${error?.message || "Vérifiez que le service est en cours d'exécution"}`);
+      toast.error(`❌ Erreur de détection: ${error?.message || "Service indisponible"}`);
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const loadConfig = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/config");
+      if (response.ok) {
+        const data = await response.json();
+        setConfig({
+          mode: data.mode || "simulate",
+          portName: data.portName,
+          host: data.host,
+          port: data.port,
+          baudRate: data.baudRate,
+          simulateOutputDir: data.simulateOutputDir || "./receipts",
+          autoOpenBrowser: data.autoOpenBrowser !== undefined ? data.autoOpenBrowser : true,
+        });
+      }
+    } catch (error) {
+      console.error("Erreur chargement config:", error);
+    }
+  };
 
   const handleAddItem = () => {
-    setItems([...items, { name: 'Nouvel article', qty: 1, price: 10 }]);
+    const newItem: OrderItem = {
+      id: Date.now().toString(),
+      name: "Nouvel article",
+      qty: 1,
+      price: 0,
+    };
+    setItems([...items, newItem]);
   };
 
-  const handleRemoveItem = (index: number) => {
-    setItems(items.filter((_, i) => i !== index));
+  const handleRemoveItem = (id: string) => {
+    setItems(items.filter(item => item.id !== id));
   };
 
-  const handlePrintReceipt = async () => {
-    if (!online) {
-      toast.error('Service POSPrintService hors ligne ! Lancez l\'application .NET d\'abord.');
+  const handleItemChange = (id: string, field: keyof OrderItem, value: string | number) => {
+    setItems(items.map(item => 
+      item.id === id ? { ...item, [field]: value } : item
+    ));
+  };
+
+  const calculateSubtotal = () => {
+    return items.reduce((sum, item) => sum + item.qty * item.price, 0);
+  };
+
+  const calculateTax = () => {
+    return (calculateSubtotal() * tax) / 100;
+  };
+
+  const calculateDiscount = () => {
+    return (calculateSubtotal() * discount) / 100;
+  };
+
+  const calculateTotal = () => {
+    return calculateSubtotal() + calculateTax() - calculateDiscount();
+  };
+
+  const handlePrint = async () => {
+    if (items.length === 0) {
+      toast.error("Ajoutez au moins un article");
       return;
     }
-    setPrinting(true);
-    const payload: PrintReceiptPayload = {
-      receiptNo: Math.floor(1000 + Math.random() * 9000).toString(),
-      cashier,
-      storeName,
-      total,
-      paymentMethod,
-      note,
-      items,
-    };
 
+    if (!serviceOnline) {
+      toast.error("Service d'impression non disponible");
+      return;
+    }
+
+    setLoading(true);
     try {
-      await printReceipt(payload);
-      toast.success(
-        status?.mode === 'simulate'
-          ? '📄 Reçu simulé généré ! (Vérifiez le dossier receipts/ ou votre navigateur)'
-          : '🖨️ Reçu envoyé à l\'imprimante !'
-      );
-      void checkStatus();
-    } catch (err: any) {
-      toast.error(err.message || 'Échec de l\'impression');
+      const payload: printService.PrintReceiptPayload = {
+        receiptNo: `POS-${Date.now().toString().slice(-6)}`,
+        cashier: cashier,
+        storeName: storeName,
+        total: calculateTotal(),
+        tax: tax > 0 ? calculateTax() : undefined,
+        discount: discount > 0 ? calculateDiscount() : undefined,
+        paymentMethod: paymentMethod,
+        note: note || undefined,
+        items: items.map(item => ({
+          name: item.name,
+          qty: item.qty,
+          price: item.price
+        }))
+      };
+
+      await printService.printReceipt(payload);
+      toast.success("✅ Ticket imprimé avec succès !");
+      await fetchStatus();
+    } catch (error: any) {
+      toast.error(error.message || "❌ Erreur lors de l'impression");
     } finally {
-      setPrinting(false);
+      setLoading(false);
     }
   };
 
-  const handleSaveConfig = async () => {
-    if (!online) return;
-    setSaving(true);
-    try {
-      const cfg =
-        mode === 'simulate'
-          ? { mode, autoOpenBrowser: true, simulateOutputDir: './receipts' }
-          : mode === 'network'
-          ? { mode, portName: `${networkHost}:${networkPort}`, host: networkHost, port: parseInt(networkPort) }
-          : { mode, portName: selectedPort };
+  const handleTestPrint = async () => {
+    if (!serviceOnline) {
+      toast.error("Service d'impression non disponible");
+      return;
+    }
 
-      await savePrinterConfig(cfg);
-      toast.success('Configuration imprimante enregistrée !');
-      void checkStatus();
-    } catch (err: any) {
-      toast.error(err.message || 'Échec de l\'enregistrement');
+    setLoading(true);
+    try {
+      await printService.sendTestPrint();
+      toast.success("✅ Test d'impression réussi !");
+      await fetchStatus();
+    } catch (error: any) {
+      toast.error(error.message || "❌ Erreur lors du test");
     } finally {
-      setSaving(false);
+      setLoading(false);
+    }
+  };
+
+  const handleSaveConfig = async (newConfig: PrinterConfig) => {
+    if (!serviceOnline) {
+      toast.error("Service d'impression non disponible");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await printService.savePrinterConfig(newConfig as any);
+      toast.success("✅ Configuration sauvegardée");
+      setConfig(newConfig);
+      await fetchPorts();
+      await fetchStatus();
+    } catch (error: any) {
+      toast.error(error.message || "❌ Erreur de sauvegarde");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans">
-      <Toaster position="top-right" richColors />
-
-      {/* Header */}
-      <header className="border-b border-slate-800 bg-slate-950/60 backdrop-blur-md px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-indigo-600/20 border border-indigo-500/30 rounded-xl text-indigo-400">
-            <Printer className="h-6 w-6" />
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+      <Toaster richColors position="top-right" />
+      
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-8 flex-wrap gap-4">
+          <div className="flex items-center gap-3">
+            <Printer className="w-8 h-8 text-purple-400" />
+            <h1 className="text-2xl font-bold text-white">POS Print Service</h1>
           </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">POS Print Service Demo</h1>
-            <p className="text-xs text-slate-400">Test d&apos;impression ticket caisse via POSPrintService local</p>
-          </div>
-        </div>
-
-        {/* Status Badge */}
-        <div className="flex items-center gap-3">
-          <div
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 border ${
-              online === null
-                ? 'bg-slate-800 text-slate-400 border-slate-700'
-                : online
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-            }`}
-          >
-            {checking ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : online ? (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            ) : (
-              <XCircle className="h-3.5 w-3.5" />
-            )}
-            <span>
-              {online === null ? 'Vérification...' : online ? 'Service Connecté (localhost:5000)' : 'Service Hors Ligne'}
-            </span>
-          </div>
-
-          <button
-            onClick={checkStatus}
-            disabled={checking}
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors border border-slate-700"
-            title="Actualiser le statut"
-          >
-            <RefreshCw className={`h-4 w-4 ${checking ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <div className="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6">
-
-        {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-800 gap-4">
-          <button
-            onClick={() => setActiveTab('pos')}
-            className={`pb-3 text-sm font-semibold flex items-center gap-2 border-b-2 transition-all ${
-              activeTab === 'pos'
-                ? 'border-indigo-500 text-indigo-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <ShoppingBag className="h-4 w-4" /> Caisse & Reçu
-          </button>
-          <button
-            onClick={() => setActiveTab('config')}
-            className={`pb-3 text-sm font-semibold flex items-center gap-2 border-b-2 transition-all ${
-              activeTab === 'config'
-                ? 'border-indigo-500 text-indigo-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Printer className="h-4 w-4" /> Configuration Imprimante
-            {status?.mode && (
-              <span className="px-2 py-0.5 text-[10px] uppercase font-mono rounded bg-slate-800 text-indigo-300 border border-slate-700">
-                {status.mode}
+          <div className="flex items-center gap-4 flex-wrap">
+            <div className="flex items-center gap-2 text-sm">
+              <span className={`w-2 h-2 rounded-full ${
+                !serviceOnline ? "bg-red-400" :
+                status?.status === "idle" ? "bg-green-400" :
+                status?.status === "printing" ? "bg-yellow-400 animate-pulse" :
+                "bg-red-400"
+              }`} />
+              <span className="text-gray-300">
+                {!serviceOnline ? "Service hors ligne" :
+                 status?.status === "idle" ? "Prêt" :
+                 status?.status === "printing" ? "Impression..." :
+                 "Erreur"}
               </span>
-            )}
+              {status && (
+                <span className="text-gray-500 text-xs">
+                  ({status.mode} • {status.totalPrinted} tickets)
+                </span>
+              )}
+            </div>
+            <button
+              onClick={() => { checkService(); fetchStatus(); fetchPorts(); }}
+              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+              title="Rafraîchir"
+            >
+              <RefreshCw className="w-4 h-4 text-gray-300" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-2 mb-6 bg-white/5 rounded-lg p-1">
+          <button
+            onClick={() => setActiveTab("receipt")}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${
+              activeTab === "receipt"
+                ? "bg-purple-500 text-white"
+                : "text-gray-400 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <Receipt className="w-4 h-4" />
+            Ticket
+          </button>
+          <button
+            onClick={() => setActiveTab("config")}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${
+              activeTab === "config"
+                ? "bg-purple-500 text-white"
+                : "text-gray-400 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+            Configuration
           </button>
         </div>
 
-        {/* TAB 1: POS / PRINT RECEIPT */}
-        {activeTab === 'pos' && (
-          <div className="grid md:grid-cols-12 gap-6">
+        {activeTab === "receipt" ? (
+          // Receipt Tab - (code inchangé)
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left Panel */}
+            <div className="space-y-4">
+              <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/10">
+                <h2 className="text-lg font-semibold text-white mb-4">Informations</h2>
+                
+                <div className="space-y-3">
+                  <div>
+                    <label className="flex items-center gap-2 text-sm text-gray-300 mb-1">
+                      <Store className="w-4 h-4" />
+                      Magasin
+                    </label>
+                    <input
+                      type="text"
+                      value={storeName}
+                      onChange={(e) => setStoreName(e.target.value)}
+                      className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                    />
+                  </div>
 
-            {/* Form Column */}
-            <div className="md:col-span-7 bg-slate-800/50 border border-slate-700/60 rounded-2xl p-6 space-y-6">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <ShoppingBag className="h-5 w-5 text-indigo-400" /> Informations de la Commande
-              </h2>
+                  <div>
+                    <label className="flex items-center gap-2 text-sm text-gray-300 mb-1">
+                      <User className="w-4 h-4" />
+                      Caissier
+                    </label>
+                    <input
+                      type="text"
+                      value={cashier}
+                      onChange={(e) => setCashier(e.target.value)}
+                      className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs text-slate-400 mb-1 block">Nom du magasin</label>
-                  <input
-                    type="text"
-                    value={storeName}
-                    onChange={(e) => setStoreName(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-400 mb-1 block">Nom du caissier</label>
-                  <input
-                    type="text"
-                    value={cashier}
-                    onChange={(e) => setCashier(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
-                  />
+                  <div>
+                    <label className="flex items-center gap-2 text-sm text-gray-300 mb-1">
+                      <CreditCard className="w-4 h-4" />
+                      Moyen de paiement
+                    </label>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                    >
+                      <option value="Espèces">Espèces</option>
+                      <option value="Carte bancaire">Carte bancaire</option>
+                      <option value="Virement">Virement</option>
+                      <option value="Chèque">Chèque</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="flex items-center gap-2 text-sm text-gray-300 mb-1">
+                        <Percent className="w-4 h-4" />
+                        TVA (%)
+                      </label>
+                      <input
+                        type="number"
+                        value={tax}
+                        onChange={(e) => setTax(Number(e.target.value))}
+                        min="0"
+                        max="100"
+                        className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="flex items-center gap-2 text-sm text-gray-300 mb-1">
+                        <DollarSign className="w-4 h-4" />
+                        Remise (%)
+                      </label>
+                      <input
+                        type="number"
+                        value={discount}
+                        onChange={(e) => setDiscount(Number(e.target.value))}
+                        min="0"
+                        max="100"
+                        className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2 text-sm text-gray-300 mb-1">
+                      <FileText className="w-4 h-4" />
+                      Note
+                    </label>
+                    <textarea
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      rows={2}
+                      className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400 resize-none"
+                      placeholder="Note supplémentaire..."
+                    />
+                  </div>
+
+                  <button
+                    onClick={handleTestPrint}
+                    disabled={loading || !serviceOnline}
+                    className="w-full py-2 bg-white/5 border border-white/10 text-gray-300 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    🖨️ Imprimer une page de test
+                  </button>
                 </div>
               </div>
+            </div>
 
-              {/* Items List */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Articles</label>
+            {/* Right Panel */}
+            <div className="space-y-4">
+              <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/10">
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-lg font-semibold text-white">Articles</h2>
                   <button
                     onClick={handleAddItem}
-                    className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                    className="px-3 py-1 bg-purple-500 text-white text-sm rounded-lg hover:bg-purple-600 transition-colors"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Ajouter un article
+                    + Ajouter
                   </button>
                 </div>
 
-                {items.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2 bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) => {
-                        const newItems = [...items];
-                        newItems[idx].name = e.target.value;
-                        setItems(newItems);
-                      }}
-                      className="flex-1 bg-transparent text-sm text-white focus:outline-none"
-                      placeholder="Article"
-                    />
-                    <input
-                      type="number"
-                      value={item.qty}
-                      onChange={(e) => {
-                        const newItems = [...items];
-                        newItems[idx].qty = parseInt(e.target.value) || 1;
-                        setItems(newItems);
-                      }}
-                      className="w-14 bg-slate-800 border border-slate-700 rounded text-center text-sm text-white py-1"
-                    />
-                    <span className="text-xs text-slate-500">x</span>
-                    <input
-                      type="number"
-                      value={item.price}
-                      onChange={(e) => {
-                        const newItems = [...items];
-                        newItems[idx].price = parseFloat(e.target.value) || 0;
-                        setItems(newItems);
-                      }}
-                      className="w-20 bg-slate-800 border border-slate-700 rounded text-right text-sm text-white py-1 px-2"
-                    />
-                    <span className="text-xs text-slate-400">DH</span>
-                    <button
-                      onClick={() => handleRemoveItem(idx)}
-                      className="text-slate-500 hover:text-rose-400 p-1"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <div>
-                  <label className="text-xs text-slate-400 mb-1 block">Mode de Paiement</label>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-                  >
-                    <option>Espèces</option>
-                    <option>Carte Bancaire</option>
-                    <option>Chèque</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs text-slate-400 mb-1 block">Note bas de reçu</label>
-                  <input
-                    type="text"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                </div>
-              </div>
-
-              {/* Action Button */}
-              <button
-                onClick={handlePrintReceipt}
-                disabled={printing || !online}
-                className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2 text-sm"
-              >
-                {printing ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <Printer className="h-5 w-5" />
-                )}
-                <span>Imprimer le ticket ({total.toFixed(2)} DH)</span>
-              </button>
-            </div>
-
-            {/* Ticket Preview Column */}
-            <div className="md:col-span-5 flex flex-col items-center">
-              <div className="w-full max-w-sm bg-amber-50 text-slate-900 p-6 rounded-t-2xl shadow-2xl font-mono text-xs space-y-4 border-t-8 border-indigo-500 relative">
-                <div className="text-center space-y-1">
-                  <p className="font-bold text-base tracking-tight">{storeName}</p>
-                  <p className="text-[10px] text-slate-500">TICKET DE CAISSE SIMULÉ</p>
-                  <div className="border-b border-dashed border-slate-300 my-2" />
-                </div>
-
-                <div className="flex justify-between text-[11px] text-slate-600">
-                  <span>Caissier: {cashier}</span>
-                  <span>{paymentMethod}</span>
-                </div>
-
-                <div className="border-b border-slate-200 pb-2">
-                  <div className="flex justify-between font-bold text-[11px] mb-1">
-                    <span>ARTICLE</span>
-                    <span>QTE x PRIX</span>
-                  </div>
-                  {items.map((it, i) => (
-                    <div key={i} className="flex justify-between text-[11px] py-0.5">
-                      <span className="truncate max-w-[140px]">{it.name}</span>
-                      <span>
-                        {it.qty} x {it.price.toFixed(2)} = {(it.qty * it.price).toFixed(2)}
-                      </span>
+                <div className="space-y-2 max-h-80 overflow-y-auto">
+                  {items.map((item) => (
+                    <div key={item.id} className="flex gap-2 items-center bg-white/5 rounded-lg p-2">
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) => handleItemChange(item.id, "name", e.target.value)}
+                        className="flex-1 px-2 py-1 bg-transparent border border-white/10 rounded text-white text-sm focus:outline-none focus:border-purple-400"
+                        placeholder="Article"
+                      />
+                      <input
+                        type="number"
+                        value={item.qty}
+                        onChange={(e) => handleItemChange(item.id, "qty", Number(e.target.value))}
+                        min="1"
+                        className="w-14 px-1 py-1 bg-transparent border border-white/10 rounded text-white text-sm text-center focus:outline-none focus:border-purple-400"
+                      />
+                      <input
+                        type="number"
+                        value={item.price}
+                        onChange={(e) => handleItemChange(item.id, "price", Number(e.target.value))}
+                        min="0"
+                        step="0.01"
+                        className="w-24 px-1 py-1 bg-transparent border border-white/10 rounded text-white text-sm text-right focus:outline-none focus:border-purple-400"
+                        placeholder="0.00"
+                      />
+                      <button
+                        onClick={() => handleRemoveItem(item.id)}
+                        className="p-1 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded transition-colors"
+                      >
+                        ✕
+                      </button>
                     </div>
                   ))}
+                  {items.length === 0 && (
+                    <div className="text-center text-gray-500 py-8">
+                      Aucun article. Cliquez sur "+ Ajouter"
+                    </div>
+                  )}
                 </div>
 
-                <div className="space-y-1 pt-1">
-                  <div className="flex justify-between font-bold text-sm">
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <div className="flex justify-between text-white">
+                    <span>Sous-total</span>
+                    <span>{calculateSubtotal().toFixed(2)} MAD</span>
+                  </div>
+                  {tax > 0 && (
+                    <div className="flex justify-between text-gray-300 text-sm">
+                      <span>TVA ({tax}%)</span>
+                      <span>{calculateTax().toFixed(2)} MAD</span>
+                    </div>
+                  )}
+                  {discount > 0 && (
+                    <div className="flex justify-between text-gray-300 text-sm">
+                      <span>Remise ({discount}%)</span>
+                      <span>-{calculateDiscount().toFixed(2)} MAD</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-xl font-bold text-white mt-2 pt-2 border-t border-white/10">
                     <span>TOTAL</span>
-                    <span>{total.toFixed(2)} MAD</span>
+                    <span>{calculateTotal().toFixed(2)} MAD</span>
                   </div>
                 </div>
 
-                {note && <p className="text-center text-[10px] italic text-slate-500 pt-2">{note}</p>}
-
-                {/* Simulated Tear Effect */}
-                <div className="absolute -bottom-3 left-0 right-0 h-3 bg-slate-900 clip-zigzag" />
+                <button
+                  onClick={handlePrint}
+                  disabled={loading || items.length === 0 || !serviceOnline}
+                  className="w-full mt-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-semibold rounded-lg hover:from-purple-600 hover:to-pink-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Impression...
+                    </>
+                  ) : (
+                    <>
+                      <Printer className="w-5 h-5" />
+                      Imprimer le ticket
+                    </>
+                  )}
+                </button>
               </div>
             </div>
-
           </div>
-        )}
-
-        {/* TAB 2: CONFIGURATION */}
-        {activeTab === 'config' && (
-          <div className="max-w-2xl mx-auto space-y-6">
-            <div className="bg-slate-800/50 border border-slate-700/60 rounded-2xl p-6 space-y-6">
+        ) : (
+          // Config Tab
+          <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/10">
+            <h2 className="text-lg font-semibold text-white mb-4">Configuration de l'imprimante</h2>
+            
+            <div className="space-y-4 max-w-lg">
               <div>
-                <h2 className="text-lg font-bold text-white">Mode de fonctionnement</h2>
-                <p className="text-xs text-slate-400">Sélectionnez le mode de votre imprimante thermique POSPrintService</p>
+                <label className="block text-sm text-gray-300 mb-1">Mode d'impression</label>
+                <select
+                  value={config.mode}
+                  onChange={(e) => setConfig({ ...config, mode: e.target.value })}
+                  className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                >
+                  <option value="simulate">🖥️ Simulation (HTML/JSON)</option>
+                  <option value="usb">🔌 USB Direct</option>
+                  <option value="serial">🔌 Série (COM)</option>
+                  <option value="network">🌐 Réseau (TCP/IP)</option>
+                </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => setMode('simulate')}
-                  className={`p-4 rounded-xl border text-left flex flex-col gap-2 transition-all ${
-                    mode === 'simulate'
-                      ? 'border-indigo-500 bg-indigo-500/10 text-indigo-300'
-                      : 'border-slate-800 bg-slate-900/40 text-slate-400 hover:border-slate-700'
-                  }`}
-                >
-                  <FlaskConical className="h-5 w-5" />
-                  <span className="font-bold text-sm text-white">Simulation</span>
-                  <span className="text-[11px] text-slate-400">Génère un fichier HTML dans ./receipts sans imprimante</span>
-                </button>
-
-                <button
-                  onClick={() => setMode('usb')}
-                  className={`p-4 rounded-xl border text-left flex flex-col gap-2 transition-all ${
-                    mode === 'usb'
-                      ? 'border-indigo-500 bg-indigo-500/10 text-indigo-300'
-                      : 'border-slate-800 bg-slate-900/40 text-slate-400 hover:border-slate-700'
-                  }`}
-                >
-                  <Usb className="h-5 w-5" />
-                  <span className="font-bold text-sm text-white">USB Direct</span>
-                  <span className="text-[11px] text-slate-400">Imprimante XP-58IIH branchée en USB</span>
-                </button>
-              </div>
-
-              {mode === 'usb' && (
-                <div className="space-y-3 pt-2">
-                  <label className="text-xs text-slate-400 block">Port USB / Port Com Détecté</label>
-                  {loadingPorts ? (
-                    <div className="text-xs text-slate-400 flex items-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin" /> Recherche des ports...
-                    </div>
-                  ) : ports.length === 0 ? (
-                    <p className="text-xs text-amber-400">Aucun port USB physique détecté. (Utilisez Simulation pour tester)</p>
-                  ) : (
+              {(config.mode === "usb" || config.mode === "serial") && (
+                <div>
+                  <label className="block text-sm text-gray-300 mb-1">Port</label>
+                  <div className="flex gap-2">
                     <select
-                      value={selectedPort}
-                      onChange={(e) => setSelectedPort(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+                      value={config.portName || ""}
+                      onChange={(e) => setConfig({ ...config, portName: e.target.value })}
+                      className="flex-1 px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
                     >
-                      {ports.map((p) => (
-                        <option key={p.name} value={p.name}>
-                          {p.label} ({p.name})
+                      <option value="">Sélectionnez un port</option>
+                      {ports.map((port, index) => (
+                        <option key={port.name || `port-${index}`} value={port.name || ''}>
+                          {port.label || port.name || 'Port inconnu'}
                         </option>
                       ))}
                     </select>
+                    <button
+                      onClick={detectPrinter}
+                      disabled={scanning}
+                      className="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors disabled:opacity-50 flex items-center gap-2 whitespace-nowrap"
+                    >
+                      {scanning ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Search className="w-4 h-4" />
+                      )}
+                      Détecter
+                    </button>
+                  </div>
+                  
+                  {/* Status de détection */}
+                  {detectionStatus && (
+                    <div className={`mt-2 p-2 rounded text-sm ${
+                      detectionStatus.includes('✅') ? 'bg-green-500/20 text-green-300' :
+                      detectionStatus.includes('❌') ? 'bg-red-500/20 text-red-300' :
+                      detectionStatus.includes('ℹ️') ? 'bg-blue-500/20 text-blue-300' :
+                      'bg-yellow-500/20 text-yellow-300'
+                    }`}>
+                      {detectionStatus}
+                    </div>
+                  )}
+
+                  {ports.length === 0 && !scanning && (
+                    <p className="text-xs text-yellow-400 mt-1">
+                      ⚠️ Aucun port détecté. Vérifiez la connexion de l'imprimante et cliquez sur "Détecter".
+                    </p>
+                  )}
+                  {ports.length > 0 && (
+                    <p className="text-xs text-green-400 mt-1">
+                      ✅ {ports.length} port(s) disponible(s) pour l'impression
+                    </p>
                   )}
                 </div>
               )}
 
-              <button
-                onClick={handleSaveConfig}
-                disabled={saving || !online}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-bold rounded-xl text-sm transition-all flex items-center justify-center gap-2"
-              >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                <span>Enregistrer la Configuration</span>
-              </button>
-            </div>
+              {config.mode === "serial" && (
+                <div>
+                  <label className="block text-sm text-gray-300 mb-1">Baud Rate</label>
+                  <select
+                    value={config.baudRate || 9600}
+                    onChange={(e) => setConfig({ ...config, baudRate: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                  >
+                    <option value="9600">9600</option>
+                    <option value="19200">19200</option>
+                    <option value="38400">38400</option>
+                    <option value="57600">57600</option>
+                    <option value="115200">115200</option>
+                  </select>
+                </div>
+              )}
 
-            {/* Help / Guide Box */}
-            <div className="bg-slate-800/30 border border-slate-800 rounded-2xl p-6 space-y-3 text-xs text-slate-400">
-              <h3 className="font-bold text-sm text-slate-200 flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-indigo-400" /> Guide de démarrage rapide POSPrintService (.NET 8)
-              </h3>
-              <ol className="list-decimal list-inside space-y-1.5 text-slate-300">
-                <li>Ouvrez le projet <code className="text-indigo-300">POSPrintService</code> dans Visual Studio 2022 ou VS Code.</li>
-                <li>Exécutez <code className="text-indigo-300">dotnet run</code> ou double-cliquez sur le fichier <code className="text-indigo-300">.exe</code> généré.</li>
-                <li>Le service écoute sur <code className="text-indigo-300">http://localhost:5000</code>.</li>
-                <li>Cliquez sur le bouton <strong>Imprimer le ticket</strong> ci-dessus !</li>
-              </ol>
+              {config.mode === "network" && (
+                <>
+                  <div>
+                    <label className="block text-sm text-gray-300 mb-1">Hôte (IP)</label>
+                    <input
+                      type="text"
+                      value={config.host || ""}
+                      onChange={(e) => setConfig({ ...config, host: e.target.value })}
+                      className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                      placeholder="192.168.1.100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm text-gray-300 mb-1">Port</label>
+                    <input
+                      type="number"
+                      value={config.port || 9100}
+                      onChange={(e) => setConfig({ ...config, port: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                    />
+                  </div>
+                </>
+              )}
+
+              {config.mode === "simulate" && (
+                <>
+                  <div>
+                    <label className="flex items-center gap-2 text-sm text-gray-300 mb-1">
+                      <input
+                        type="checkbox"
+                        checked={config.autoOpenBrowser !== false}
+                        onChange={(e) => setConfig({ ...config, autoOpenBrowser: e.target.checked })}
+                        className="w-4 h-4 rounded border-white/10 bg-white/5 text-purple-500 focus:ring-purple-500"
+                      />
+                      Ouvrir automatiquement dans le navigateur
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-sm text-gray-300 mb-1">Dossier de sortie</label>
+                    <input
+                      type="text"
+                      value={config.simulateOutputDir || "./receipts"}
+                      onChange={(e) => setConfig({ ...config, simulateOutputDir: e.target.value })}
+                      className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-purple-400"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => handleSaveConfig(config)}
+                  disabled={loading}
+                  className="flex-1 py-3 bg-purple-500 text-white font-semibold rounded-lg hover:bg-purple-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Sauvegarde...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="w-5 h-5" />
+                      Enregistrer
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={() => { checkService(); fetchPorts(); }}
+                  disabled={loading}
+                  className="px-4 py-3 bg-white/5 text-gray-300 rounded-lg hover:bg-white/10 transition-colors"
+                >
+                  <RefreshCw className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mt-4 p-3 bg-white/5 rounded-lg">
+                <p className="text-xs text-gray-400">
+                  Status du service: {serviceOnline ? "✅ Connecté" : "❌ Hors ligne"}
+                  {status && ` • Mode: ${status.mode} • Tickets: ${status.totalPrinted}`}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Ports détectés: {ports.length > 0 ? ports.map(p => p.label || p.name).join(", ") : "Aucun"}
+                </p>
+              </div>
             </div>
           </div>
         )}
-
       </div>
-    </main>
+    </div>
   );
 }

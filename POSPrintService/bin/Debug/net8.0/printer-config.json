@@ -1,0 +1,9 @@
+{
+  "Mode": "usb",
+  "PortName": "USB001",
+  "Host": null,
+  "Port": null,
+  "BaudRate": null,
+  "SimulateOutputDir": null,
+  "AutoOpenBrowser": null
+}

@@ -1,0 +1,133 @@
+{
+  "version": 2,
+  "dgSpecHash": "pdUqvcZF88g=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\escpos_net\\3.0.0\\escpos_net.3.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\microsoft.extensions.hosting.systemd\\8.0.0\\microsoft.extensions.hosting.systemd.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\microsoft.extensions.hosting.windowsservices\\8.0.0\\microsoft.extensions.hosting.windowsservices.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\microsoft.win32.registry\\5.0.0\\microsoft.win32.registry.5.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\runtime.linux-arm.runtime.native.system.io.ports\\8.0.0\\runtime.linux-arm.runtime.native.system.io.ports.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\runtime.linux-arm64.runtime.native.system.io.ports\\8.0.0\\runtime.linux-arm64.runtime.native.system.io.ports.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\runtime.linux-x64.runtime.native.system.io.ports\\8.0.0\\runtime.linux-x64.runtime.native.system.io.ports.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\runtime.native.system.io.ports\\8.0.0\\runtime.native.system.io.ports.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\runtime.osx-arm64.runtime.native.system.io.ports\\8.0.0\\runtime.osx-arm64.runtime.native.system.io.ports.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\runtime.osx-x64.runtime.native.system.io.ports\\8.0.0\\runtime.osx-x64.runtime.native.system.io.ports.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\sixlabors.imagesharp\\2.1.3\\sixlabors.imagesharp.2.1.3.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\supersimpletcp\\2.4.0\\supersimpletcp.2.4.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\system.drawing.common\\8.0.0\\system.drawing.common.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\system.io.ports\\8.0.0\\system.io.ports.8.0.0.nupkg.sha512",
+    "C:\\Users\\YOUSSEF ERRAMI\\.nuget\\packages\\system.serviceprocess.servicecontroller\\8.0.0\\system.serviceprocess.servicecontroller.8.0.0.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1510",
+      "level": "Warning",
+      "message": "PackageReference Microsoft.Win32.Registry will not be pruned. Consider removing this package from your dependencies, as it is likely unnecessary.",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "Microsoft.Win32.Registry",
+      "targetGraphs": [
+        "net10.0-windows7.0"
+      ]
+    },
+    {
+      "code": "NU1510",
+      "level": "Warning",
+      "message": "PackageReference System.Drawing.Common will not be pruned. Consider removing this package from your dependencies, as it is likely unnecessary.",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "System.Drawing.Common",
+      "targetGraphs": [
+        "net10.0-windows7.0"
+      ]
+    },
+    {
+      "code": "NU1903",
+      "level": "Warning",
+      "message": "Package 'SixLabors.ImageSharp' 2.1.3 has a known high severity vulnerability, https://github.com/advisories/GHSA-2cmq-823j-5qj8",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "SixLabors.ImageSharp",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'SixLabors.ImageSharp' 2.1.3 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-5x7m-6737-26cr",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "SixLabors.ImageSharp",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1903",
+      "level": "Warning",
+      "message": "Package 'SixLabors.ImageSharp' 2.1.3 has a known high severity vulnerability, https://github.com/advisories/GHSA-63p8-c4ww-9cg7",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "SixLabors.ImageSharp",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1903",
+      "level": "Warning",
+      "message": "Package 'SixLabors.ImageSharp' 2.1.3 has a known high severity vulnerability, https://github.com/advisories/GHSA-65x7-c272-7g7r",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "SixLabors.ImageSharp",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'SixLabors.ImageSharp' 2.1.3 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-g85r-6x2q-45w7",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "SixLabors.ImageSharp",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'SixLabors.ImageSharp' 2.1.3 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-qxrv-gp6x-rc23",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "SixLabors.ImageSharp",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    },
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'SixLabors.ImageSharp' 2.1.3 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-rxmq-m78w-7wmc",
+      "projectPath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\YOUSSEF ERRAMI\\print\\POSPrintService\\POSPrintService.csproj",
+      "libraryId": "SixLabors.ImageSharp",
+      "targetGraphs": [
+        "net10.0-windows"
+      ]
+    }
+  ]
+}

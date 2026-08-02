@@ -1,0 +1,27 @@
+{
+  "ReceiptNo": "2321",
+  "Cashier": "Youssef",
+  "StoreName": "Mon Commerce POS",
+  "Total": 67,
+  "Tax": null,
+  "Discount": null,
+  "PaymentMethod": "Esp\u00E8ces",
+  "Note": "Merci de votre visite !",
+  "Items": [
+    {
+      "Name": "Caf\u00E9 Espresso",
+      "Qty": 2,
+      "Price": 15
+    },
+    {
+      "Name": "Croissant au beurre",
+      "Qty": 1,
+      "Price": 12
+    },
+    {
+      "Name": "Jus d\u0027orange frais",
+      "Qty": 1,
+      "Price": 25
+    }
+  ]
+}

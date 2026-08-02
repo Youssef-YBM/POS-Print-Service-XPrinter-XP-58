@@ -1,0 +1,9 @@
+{
+  "Mode": "usb",
+  "PortName": "XP-58",
+  "Host": null,
+  "Port": null,
+  "BaudRate": null,
+  "SimulateOutputDir": null,
+  "AutoOpenBrowser": null
+}
